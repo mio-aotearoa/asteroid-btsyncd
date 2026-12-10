@@ -9,25 +9,24 @@
 
 #include "findphoneservice.h"
 #include <QDebug>
+#include <QDBusMessage>
 
 FindPhoneRingChrc::FindPhoneRingChrc(QDBusConnection bus, int index, Service *service)
     : Characteristic(bus, index, FINDPHONE_RING_UUID,
-                     {"read", "notify", "encrypt-authenticated-read", "encrypt-authenticated-notify"},
+                     {"encrypt-authenticated-notify"},
                      service)
 {
-    m_value.append((char)0);
+    m_value.resize(1);
+    connect(this, SIGNAL(valueChanged()), this, SLOT(emitPropertiesChanged()));
 }
 
-void FindPhoneRingChrc::setRinging(bool ring)
+void FindPhoneRingChrc::sendRingCommand(bool ring)
 {
-    char val = ring ? 1 : 0;
-    if (m_value.isEmpty() || m_value.at(0) != val) {
-        m_value.clear();
-        m_value.append(val);
-        emit valueChanged();
-        emitPropertiesChanged();
-        qDebug() << "FindPhone: Ringing state set to" << (ring ? "ON" : "OFF");
-    }
+    /* This is a command, not a state: the phone owns looping, timing out and
+     * stopping, so always notify even when the value did not change. */
+    m_value[0] = ring ? 1 : 0;
+    emit valueChanged();
+    qDebug() << "FindPhone: Sent ring command" << (ring ? "ON" : "OFF");
 }
 
 void FindPhoneRingChrc::emitPropertiesChanged()
@@ -54,32 +53,23 @@ FindPhoneService::FindPhoneService(int index, QDBusConnection bus, QObject *pare
 {
     m_ringChrc = new FindPhoneRingChrc(bus, 0, this);
     addCharacteristic(m_ringChrc);
-
-    const QString path = QStringLiteral("/org/asteroidos/btsyncd/findphone");
-    const auto options = QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllProperties;
-    auto sessionBus = QDBusConnection::sessionBus();
-    if (!sessionBus.registerObject(path, this, options) || !sessionBus.registerService(SERVICE_NAME)) {
-        qWarning() << "Cannot publish Find Phone on the session bus:" << sessionBus.lastError().message();
-    }
-
-    bus.registerObject(path, this, options);
 }
 
-void FindPhoneService::ringPhone(bool ring)
+void FindPhoneService::sendRingCommand(bool ring)
 {
     if (m_ringChrc) {
-        m_ringChrc->setRinging(ring);
+        m_ringChrc->sendRingCommand(ring);
     }
 }
 
-void FindPhoneService::toggleRing()
+FindPhone::FindPhone(FindPhoneService *service, QObject *parent)
+    : QObject(parent), m_service(service)
 {
-    if (m_ringChrc) {
-        m_ringChrc->setRinging(!m_ringChrc->isRinging());
-    }
 }
 
-bool FindPhoneService::isRinging()
+void FindPhone::ringPhone(bool ring)
 {
-    return m_ringChrc ? m_ringChrc->isRinging() : false;
+    if (m_service) {
+        m_service->sendRingCommand(ring);
+    }
 }

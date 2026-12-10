@@ -25,6 +25,7 @@
 #include "application.h"
 #include "advertisement.h"
 #include "bluezmanager.h"
+#include "findphoneservice.h"
 
 int main(int argc, char **argv)
 {
@@ -42,15 +43,22 @@ int main(int argc, char **argv)
         fprintf(stderr, "Cannot connect to the D-Bus session bus.\n");
         return 2;
     }
-    /* if (!bus.registerService(SERVICE_NAME)) {
-        fprintf(stderr, "%s\n",
-                qPrintable(QDBusConnection::systemBus().lastError().message()));
-        exit(1);
-    } */
-
     Application app;
     Advertisement advert;
     BlueZManager bm(app.getPath(), advert.getPath());
+
+    FindPhone findPhone(app.getFindPhoneService());
+    QDBusConnection sessionBus = QDBusConnection::sessionBus();
+    if (!sessionBus.registerService(SERVICE_NAME)) {
+        fprintf(stderr, "%s\n", qPrintable(sessionBus.lastError().message()));
+        return 1;
+    }
+    if (!sessionBus.registerObject(QStringLiteral("/org/asteroidos/btsyncd/findphone"),
+                                   &findPhone, QDBusConnection::ExportAllSlots)) {
+        fprintf(stderr, "Cannot register FindPhone on the session bus: %s\n",
+                qPrintable(sessionBus.lastError().message()));
+        return 1;
+    }
 
     qcoreapp.exec();
     return 0;

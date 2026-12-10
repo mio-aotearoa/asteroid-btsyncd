@@ -24,6 +24,7 @@
 #include <QString>
 
 #include "service.h"
+#include "findphoneservice.h"
 #include "common.h"
 
 typedef QMap<QString, QVariantMap> InterfaceList;
@@ -40,10 +41,12 @@ public:
     Application(QDBusConnection bus = QDBusConnection::systemBus(), QObject *parent = 0);
     QDBusObjectPath getPath();
     void addService(Service *service);
+    FindPhoneService *getFindPhoneService();
 
 private:
     QString mPath;
     QList<Service *> mServices;
+    FindPhoneService *m_findPhoneService;
 
 public slots:
     ManagedObjectList GetManagedObjects();

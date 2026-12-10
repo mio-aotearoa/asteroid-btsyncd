@@ -36,7 +36,8 @@ Application::Application(QDBusConnection bus, QObject *parent) : QObject(parent)
     addService(new BatteryService(3, bus));
     addService(new ScreenshotService(4, bus));
     addService(new TimeService(5, bus));
-    addService(new FindPhoneService(6, bus));
+    m_findPhoneService = new FindPhoneService(6, bus);
+    addService(m_findPhoneService);
 
     qDBusRegisterMetaType<InterfaceList>();
     qDBusRegisterMetaType<ManagedObjectList>();
@@ -52,6 +53,11 @@ QDBusObjectPath Application::getPath()
 void Application::addService(Service *service)
 {
     mServices.append(service);
+}
+
+FindPhoneService *Application::getFindPhoneService()
+{
+    return m_findPhoneService;
 }
 
 /* Exposed slots */
